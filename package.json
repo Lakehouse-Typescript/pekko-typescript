@@ -1,0 +1,76 @@
+{
+  "name": "pekko-typescript",
+  "version": "0.1.0",
+  "description": "Typed actors, event sourcing and cluster sharding for Node.js.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "pekko",
+    "actors",
+    "event-sourcing",
+    "cluster-sharding",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./actor": {
+      "types": "./dist/actor/index.d.ts",
+      "default": "./dist/actor/index.js"
+    },
+    "./persistence": {
+      "types": "./dist/persistence/index.d.ts",
+      "default": "./dist/persistence/index.js"
+    },
+    "./cluster": {
+      "types": "./dist/cluster/index.d.ts",
+      "default": "./dist/cluster/index.js"
+    },
+    "./testkit": {
+      "types": "./dist/testkit.d.ts",
+      "default": "./dist/testkit.js"
+    },
+    "./errors": {
+      "types": "./dist/error-catalog.d.ts",
+      "default": "./dist/error-catalog.js"
+    },
+    "./package.json": "./package.json",
+    "./stream": {
+      "types": "./dist/stream/index.d.ts",
+      "default": "./dist/stream/index.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "FEATURES.md",
+    "LICENSE",
+    "examples/"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test": "npm run build && npm run typecheck && node --test test/*.test.mjs",
+    "test:reference": "npm run build && node scripts/reference.mjs",
+    "test:tls": "npm run build && node scripts/tls.mjs",
+    "test:package": "node scripts/package.mjs",
+    "demo": "npm run build && node --experimental-strip-types examples/bank.ts",
+    "demo:cluster": "npm run build && node examples/cluster.mjs",
+    "test:coverage": "npm run build && node --experimental-test-coverage --test-coverage-include='dist/**/*.js' --test test/*.test.mjs",
+    "format": "prettier --write src test examples scripts/*.mjs package.json tsconfig*.json",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": ">=22.15",
+    "typescript": ">=5.9",
+    "prettier": ">=3"
+  }
+}
