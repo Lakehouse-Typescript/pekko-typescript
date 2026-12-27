@@ -2,6 +2,14 @@
   "name": "pekko-typescript",
   "version": "0.1.0",
   "description": "Typed actors, event sourcing and cluster sharding for Node.js.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/pekko-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/pekko-typescript",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/pekko-typescript/issues"
+  },
   "license": "Apache-2.0",
   "keywords": [
     "pekko",
