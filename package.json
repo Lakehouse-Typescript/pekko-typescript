@@ -6,7 +6,7 @@
     "type": "git",
     "url": "git+https://github.com/Lakehouse-Typescript/pekko-typescript.git"
   },
-  "homepage": "https://github.com/Lakehouse-Typescript/pekko-typescript",
+  "homepage": "https://github.com/Lakehouse-Typescript/pekko-typescript#readme",
   "bugs": {
     "url": "https://github.com/Lakehouse-Typescript/pekko-typescript/issues"
   },
@@ -60,6 +60,7 @@
     "dist/",
     "README.md",
     "FEATURES.md",
+    "GUIDE.md",
     "LICENSE",
     "examples/"
   ],

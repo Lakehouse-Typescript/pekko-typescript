@@ -2,7 +2,7 @@
 
 Build message-driven Node.js applications with typed actors, cluster sharding and backpressured streams. This independent library follows [Apache Pekko Typed](https://pekko.apache.org/docs/pekko/current/typed/actors.html).
 
-Node.js 22.15+ · [Features](FEATURES.md) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/pekko-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/pekko-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Quick start
 
