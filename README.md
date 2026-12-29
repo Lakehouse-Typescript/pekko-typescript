@@ -1,12 +1,14 @@
-# Pekko TypeScript — Typed actors, event sourcing and streams
+# Pekko TypeScript
 
-Build message-driven Node.js applications with typed actors, cluster sharding and backpressured streams. This independent library follows [Apache Pekko Typed](https://pekko.apache.org/docs/pekko/current/typed/actors.html).
+Build Node.js services around typed actors. Each actor handles messages and manages its own state. You can replay events to recover state, spread actors across a cluster and process streams with backpressure. This independent library follows [Apache Pekko Typed](https://pekko.apache.org/docs/pekko/current/typed/actors.html).
 
 Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/pekko-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/pekko-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Quick start
 
-From the checkout, run `npm ci` and `npm run build`. Save `counter.mts` below and run `node --experimental-strip-types counter.mts`. The actor replies with `7`.
+Build from the repository root with `npm ci` and `npm run build`. Save this as `counter.mts` there, then run `node --experimental-strip-types counter.mts`.
+
+The counter starts at zero. Send it an `add` message, then use `ask` to read the total. The actor replies with `7`.
 
 ```ts
 import { ActorSystem, Behaviors, ask, type ActorRef, type Behavior } from "pekko-typescript";
@@ -44,6 +46,8 @@ try {
 <details>
 <summary>Choose a supervision strategy</summary>
 
+The worker resets its counter on restart. That’s why it prints `first 1` and then `second 1`.
+
 ```ts
 import { ActorSystem, Behaviors, SupervisorStrategy } from "pekko-typescript";
 
@@ -75,6 +79,8 @@ await system.terminate();
 
 <details>
 <summary>Recover an entity</summary>
+
+The first request adds two units. After the actor stops, the next request recovers those units from the journal and adds three more. You’ll see `2`, then `5`.
 
 ```ts
 import {
@@ -115,6 +121,8 @@ try {
 
 <details>
 <summary>Process a stream</summary>
+
+From the range 1–6, keep the even numbers, square them and group the results in pairs. The last batch has one item, `36`.
 
 ```ts
 import { Flow, Source } from "pekko-typescript/stream";

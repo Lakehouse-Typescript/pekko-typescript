@@ -5,7 +5,7 @@ Use the root entry point for application code or import individual modules. Dura
 | Entry point | Main exports |
 | --- | --- |
 | `pekko-typescript/actor` | `ActorSystem`, `Behaviors`, `SupervisorStrategy`, `Routers`, `ServiceKey`, `ask`, `askWithStatus` |
-| `pekko-typescript/persistence` | `EventSourcedBehavior`, `DurableStateBehavior`, `MemoryJournal`, `SqliteJournal`, `projectByTag` |
+| `pekko-typescript/persistence` | `EventSourcedBehavior`, `DurableStateBehavior`, `MemoryJournal`, `SqliteJournal`, `projectByTag`, `projectBatchByTag` |
 | `pekko-typescript/cluster` | `ClusterSharding`, `ShardCoordinator`, `EntityTypeKey`, `EntityRef`, `shardId` |
 | `pekko-typescript/stream` | `Source`, `Flow`, `Sink`, `ActorFlow`, `SourceQueue` |
 | `pekko-typescript/testkit` | `ActorTestKit`, `ManualTime`, `TestProbe` |
@@ -52,7 +52,8 @@ The [event sourcing model](https://pekko.apache.org/docs/pekko/current/typed/per
 - `snapshotWhen` sees the updated state for each event until the first match. The snapshot contains the final batch state. `snapshotEvery` uses count-based retention. `keepSnapshots` defaults to two intervals. `deleteEventsOnSnapshot` enables history pruning at the retention boundary. Keep history for projections that replay from offset zero.
 - `onSignal` receives lifecycle, recovery, snapshot and write results. An unsuccessful snapshot leaves the committed journal available for replay. Completion callbacks run after persistence and snapshot handling.
 - `DurableStateBehavior` stores a current value and revision. The delete effect restores the empty state and advances the revision.
-- `eventsByPersistenceId` uses inclusive sequence bounds. `eventsByTag` uses an exclusive global offset and a page size. `projectByTag` saves each offset after its handler completes. Use one active consumer per projection name and make external effects idempotent for at-least-once delivery.
+- `eventsByPersistenceId` uses inclusive sequence bounds. `eventsByTag` uses an exclusive global offset and a page size. Both projection helpers check the page size, tag membership and strictly increasing offsets before delivery. Gaps between offsets are valid because other tags share the journal.
+- `projectByTag` saves each offset after its handler completes. [`projectBatchByTag`](GUIDE.md#export-a-page-of-events) calls the handler once per nonempty page and saves the last offset after the handler resolves. Both read up to 100 events by default and return `{ processed, offset }`. Use one active consumer per projection name and make external effects idempotent for at-least-once delivery.
 
 Both journals copy values through Node’s V8 serializer. Store data records and stable IDs. Keep live actor references in commands. SQLite uses WAL, full synchronous commits, a five-second busy timeout and synchronous Node SQLite calls. Place its database on a local filesystem shared by the worker processes. For high write volume or several hosts, implement the asynchronous journal interfaces against a shared transactional store.
 

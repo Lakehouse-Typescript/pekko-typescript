@@ -15,6 +15,7 @@ import {
 import {
   MemoryJournal,
   SqliteJournal,
+  projectBatchByTag,
   projectByTag,
   EventSourcedBehavior,
   DurableStateBehavior,
@@ -166,6 +167,66 @@ for (const sqlite of [false, true]) {
   );
   test(
     kind +
+      " delivers ordered tag pages and checkpoints only acknowledged batches",
+    async (t) => {
+      const { journal } = setup(t, sqlite);
+      const payment = (id) => ({
+        event: { id, cents: 10300n },
+        tags: ["settled", "settled"],
+      });
+      journal.append("loan|1", 0, [payment(9007199254740993n), { event: 7 }]);
+      journal.append("loan|2", 0, [payment(9007199254740994n)]);
+      journal.append("loan|1", 2, [payment(9007199254740995n)]);
+      const saves = [];
+      const save = journal.saveOffset.bind(journal);
+      journal.saveOffset = async (...args) => {
+        saves.push(args);
+        save(...args);
+      };
+      const project = (handler) =>
+        projectBatchByTag(journal, "export", "settled", handler, 2);
+      const rows = new Map();
+      const write = (batch) => {
+        for (const entry of batch) rows.set(entry.event.id, entry.event.cents);
+      };
+      await assert.rejects(
+        project(async (batch) => {
+          assert.deepEqual(
+            batch.map((e) => e.offset),
+            [1, 3],
+          );
+          write(batch);
+          throw Error("commit acknowledgement lost");
+        }),
+        /acknowledgement lost/,
+      );
+      assert.deepEqual(saves, []);
+      const blocked = Promise.withResolvers();
+      const entered = Promise.withResolvers();
+      const pending = project(async (batch) => {
+        write(batch);
+        entered.resolve();
+        await blocked.promise;
+      });
+      await entered.promise;
+      assert.equal(journal.loadOffset("export"), 0);
+      blocked.resolve();
+      assert.deepEqual(await pending, { processed: 2, offset: 3 });
+      assert.deepEqual(await project(write), { processed: 1, offset: 4 });
+      assert.deepEqual(await project(assert.fail), { processed: 0, offset: 4 });
+      assert.deepEqual(saves, [
+        ["export", 0, 3],
+        ["export", 3, 4],
+      ]);
+      assert.equal(rows.size, 3);
+      assert.equal(
+        [...rows.values()].reduce((a, b) => a + b),
+        30900n,
+      );
+    },
+  );
+  test(
+    kind +
       " retention prunes committed history and continues at the last sequence",
     async (t) => {
       const { journal, system } = setup(t, sqlite);
@@ -222,6 +283,83 @@ for (const sqlite of [false, true]) {
     },
   );
 }
+test("a stale batch cannot replace a checkpoint after SQLite restart", async (t) => {
+  const path = file(t);
+  const first = new SqliteJournal(path);
+  const second = new SqliteJournal(path);
+  t.after(() => {
+    first.close();
+    second.close();
+  });
+  first.append(
+    "a",
+    0,
+    [1, 2, 3].map((event) => ({ event, tags: ["x"] })),
+  );
+  await assert.rejects(
+    projectBatchByTag(
+      first,
+      "export",
+      "x",
+      async () => {
+        await projectBatchByTag(second, "export", "x", () => {});
+      },
+      2,
+    ),
+    { code: "CONFLICT" },
+  );
+  first.close();
+  second.close();
+  const reopened = new SqliteJournal(path);
+  t.after(() => reopened.close());
+  assert.deepEqual(
+    await projectBatchByTag(reopened, "export", "x", assert.fail),
+    { processed: 0, offset: 3 },
+  );
+});
+test("tag projections validate custom journal pages before delivering effects", async () => {
+  const row = (offset) => ({ offset, tags: ["x"] });
+  for (const project of [projectByTag, projectBatchByTag]) {
+    for (const events of [
+      [null],
+      [{ offset: 3 }],
+      [{ offset: 3, tags: "xx" }],
+      [row(2)],
+      [row(3), row(3)],
+      [row(4), row(3)],
+      [row(3.5)],
+      [row(Number.MAX_SAFE_INTEGER + 1)],
+      [row(3), { offset: 4, tags: ["other"] }],
+      [row(3), row(4), row(5)],
+    ]) {
+      const remote = {
+        loadOffset: async () => 2,
+        eventsByTag: async () => events,
+        saveOffset: assert.fail,
+      };
+      await assert.rejects(project(remote, "name", "x", assert.fail, 2), {
+        code: "INVALID_ARGUMENT",
+      });
+    }
+  }
+});
+test("the stored offset reflects the journal page even after a JavaScript sink edits its input", async () => {
+  const journal = new MemoryJournal();
+  journal.append("a", 0, [{ event: 1, tags: ["x"] }]);
+  assert.deepEqual(
+    await projectBatchByTag(journal, "batch", "x", (page) => {
+      page[0].offset = 99;
+      page.length = 0;
+    }),
+    { processed: 1, offset: 1 },
+  );
+  await projectByTag(journal, "single", "x", (row) => {
+    row.offset = 99;
+  });
+  for (const name of ["batch", "single"])
+    assert.equal(journal.loadOffset(name), 1);
+});
+
 test("independent SQLite connections reject concurrent writers before side effects", async (t) => {
   const path = file(t),
     a = new SqliteJournal(path),

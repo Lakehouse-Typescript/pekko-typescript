@@ -30,6 +30,30 @@ Use a stable persistence ID for each entity. The command handler chooses a batch
 
 `MemoryJournal` lives for the lifetime of its object. Use `SqliteJournal` for process restarts and same-host workers. For multiple hosts, supply a shared `Journal` with atomic compare-and-append. See [storage and operations](FEATURES.md#persistence).
 
+## Export a page of events
+
+Use `projectBatchByTag` for a bulk insert or a file writer. This example projects three payments into a map and records one checkpoint. The pair of persistence ID and sequence number identifies each payment across retries.
+
+```ts
+import { MemoryJournal, projectBatchByTag } from "pekko-typescript";
+
+const journal = new MemoryJournal<bigint>();
+journal.append("loan|1", 0, [10300n, 10300n, 10300n].map((event) => ({
+  event, tags: ["paid"],
+})));
+const payments = new Map<string, bigint>();
+const exportPage = () => projectBatchByTag(journal, "ledger", "paid", (page) => {
+  for (const { persistenceId, sequenceNr, event } of page) {
+    payments.set(`${persistenceId}:${sequenceNr}`, event);
+  }
+});
+
+console.log(await exportPage()); // { processed: 3, offset: 3 }
+console.log(await exportPage()); // { processed: 0, offset: 3 }
+```
+
+For a database, use a unique key on those two columns and await the transaction commit in the handler. Each call starts after the latest saved offset. If the sink commits and the process restarts before the checkpoint, the same keys make replay safe. Choose a page size with the optional fifth argument. From a built checkout, run `node scripts/benchmark-projections.mjs` to compare checkpoints per event and per page on SQLite.
+
 ## Process a stream
 
 [Open the runnable example](README.md#more-examples)

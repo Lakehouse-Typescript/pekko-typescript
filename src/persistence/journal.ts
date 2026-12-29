@@ -245,6 +245,35 @@ export class MemoryJournal<E = unknown, S = unknown>
   }
 }
 
+async function projectionPage<E>(
+  journal: ReadJournal<E>,
+  name: string,
+  tag: string,
+  limit: number,
+) {
+  const offset = await journal.loadOffset(nonempty(name, "name"));
+  query(tag, offset, limit);
+  const events = await journal.eventsByTag(tag, offset, limit);
+  // Check the entire page before handing external effects to a consumer.
+  check(
+    Array.isArray(events) && events.length <= limit,
+    "Tag projection requires a bounded event page",
+  );
+  let lastOffset = offset;
+  for (const event of events) {
+    check(
+      Number.isSafeInteger(event?.offset) && event.offset > lastOffset,
+      "Tag projection requires increasing offsets",
+    );
+    check(
+      Array.isArray(event.tags) && event.tags.includes(tag),
+      "Tag projection received a foreign event",
+    );
+    lastOffset = event.offset;
+  }
+  return { offset, events, lastOffset };
+}
+
 export async function projectByTag<E>(
   journal: ReadJournal<E>,
   name: string,
@@ -252,12 +281,40 @@ export async function projectByTag<E>(
   handler: (event: EventEnvelope<E>) => MaybePromise<void>,
   limit = 100,
 ) {
-  let offset = await journal.loadOffset(name);
-  const events = await journal.eventsByTag(tag, offset, limit);
+  const { offset: start, events } = await projectionPage(
+    journal,
+    name,
+    tag,
+    limit,
+  );
+  let offset = start;
   for (const envelope of events) {
+    const next = envelope.offset;
     await handler(envelope);
-    await journal.saveOffset(name, offset, envelope.offset);
-    offset = envelope.offset;
+    await journal.saveOffset(name, offset, next);
+    offset = next;
   }
   return { processed: events.length, offset };
+}
+
+/** Deliver one nonempty page and checkpoint it once the sink acknowledges it. */
+export async function projectBatchByTag<E>(
+  journal: ReadJournal<E>,
+  name: string,
+  tag: string,
+  handler: (events: readonly EventEnvelope<E>[]) => MaybePromise<void>,
+  limit = 100,
+) {
+  const { offset, events, lastOffset } = await projectionPage(
+    journal,
+    name,
+    tag,
+    limit,
+  );
+  const processed = events.length;
+  if (processed) {
+    await handler(events);
+    await journal.saveOffset(name, offset, lastOffset);
+  }
+  return { processed, offset: lastOffset };
 }

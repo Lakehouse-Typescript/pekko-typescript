@@ -7,6 +7,7 @@ import {
   EventSourcedBehavior,
   DurableStateBehavior,
   MemoryJournal,
+  projectBatchByTag,
   SqliteJournal,
   ClusterSharding,
   EntityTypeKey,
@@ -58,6 +59,17 @@ export async function contracts() {
   const sharding = new ClusterSharding(system);
   const key = EntityTypeKey.create<Request>("wallet");
   const journal = new MemoryJournal<number, number>();
+  const summary = await projectBatchByTag(
+    journal,
+    "export",
+    "count",
+    (rows) => {
+      for (const { event } of rows) event.toFixed();
+      // @ts-expect-error Projection pages preserve journal order.
+      rows.reverse();
+    },
+  );
+  summary.offset.toFixed();
   const region = sharding.init(key, (entity) =>
     EventSourcedBehavior<Request, number, number>({
       journal,

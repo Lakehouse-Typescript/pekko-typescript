@@ -9,6 +9,7 @@ export {
 export { Effect, Effects, DurableEffects, type Change } from "./effect.js";
 export {
   MemoryJournal,
+  projectBatchByTag,
   projectByTag,
   type Entry,
   type Snapshot,
