@@ -138,6 +138,69 @@ for (const sqlite of [false, true]) {
     },
   );
   test(
+    kind + " rejects missing entries and tags without advancing the journal",
+    (t) => {
+      const { journal } = setup(t, sqlite);
+      const entry = { event: 1, tags: ["paid"] };
+      journal.append("a", 0, [entry]);
+      const batch = [entry, entry, entry];
+      delete batch[1];
+      const tags = ["paid", "other"];
+      delete tags[1];
+      for (const invalid of [
+        batch,
+        [entry, undefined],
+        [entry, null],
+        [entry, { event: 2, tags }],
+        [entry, { event: 2, tags: "paid" }],
+      ]) {
+        assert.throws(() => journal.append("a", 1, invalid), {
+          code: "INVALID_ARGUMENT",
+        });
+      }
+      assert.equal(journal.recover("a").sequenceNr, 1);
+      journal.append("b", 0, [entry]);
+      assert.deepEqual(
+        journal
+          .eventsByTag("paid")
+          .map((row) => [row.persistenceId, row.offset]),
+        [
+          ["a", 1],
+          ["b", 2],
+        ],
+      );
+    },
+  );
+  test(kind + " pages shared tags across repeated pruning and reuse", (t) => {
+    const { journal } = setup(t, sqlite);
+    const entry = (event, ...tags) => ({ event, tags });
+    journal.append("a", 0, [entry(1, "x", "y", "x")]);
+    journal.append("b", 0, [entry(2, "x")]);
+    journal.append("a", 1, [entry(3, "x", "y"), entry(4, "x"), entry(5)]);
+    journal.append("b", 1, [entry(6, "x"), entry(7, "x")]);
+    const page = (tag, after, limit) =>
+      journal.eventsByTag(tag, after, limit).map((row) => row.offset);
+    const prune = (deleteThrough) =>
+      journal.saveSnapshot(
+        "a",
+        { sequenceNr: 4, state: 5 },
+        { deleteEvents: true, deleteThrough },
+      );
+    prune(2);
+    assert.deepEqual(page("x", 0, 2), [2, 4]);
+    assert.deepEqual(page("x", 2, 2), [4, 6]);
+    assert.deepEqual(page("x", 3, 2), [4, 6]);
+    assert.deepEqual(page("y"), []);
+    prune(3);
+    prune(3);
+    journal.append("a", 4, [entry(8, "x", "y")]);
+    assert.deepEqual(page("x"), [2, 6, 7, 8]);
+    assert.deepEqual(page("x", 4, 2), [6, 7]);
+    assert.deepEqual(page("y"), [8]);
+    assert.deepEqual(page("y", 8), []);
+    assert.deepEqual(page("x", 8), []);
+  });
+  test(
     kind +
       " tag projections preserve global order and resume after last successful handler",
     async (t) => {

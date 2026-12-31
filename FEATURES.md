@@ -48,7 +48,7 @@ The [event sourcing model](https://pekko.apache.org/docs/pekko/current/typed/per
 
 - Choose `persist`, `persistAll`, `none`, `reply`, `stash`, `unstashAll`, `unhandled` or `stop`. Chain `thenRun`, `thenReply`, `thenUnstashAll` and `thenStop`.
 - Keep the event handler deterministic and return immutable state. It validates every event in a batch before the journal writes any of them. Recovery verifies contiguous sequence numbers from the latest snapshot through the journal head.
-- An append compares the expected sequence number in the same transaction as the batch. A conflicting writer receives `CONFLICT` as the cause of `PERSIST_FAILED`. Restart the behavior to refresh state. An ambiguous write requires a fresh recovery.
+- An append compares the expected sequence number in the same transaction as the batch. A missing entry or a hole in a tag array rejects the whole batch with `INVALID_ARGUMENT` before it consumes any offsets. A conflicting writer receives `CONFLICT` as the cause of `PERSIST_FAILED`. Restart the behavior to refresh state. An ambiguous write requires a fresh recovery.
 - `snapshotWhen` sees the updated state for each event until the first match. The snapshot contains the final batch state. `snapshotEvery` uses count-based retention. `keepSnapshots` defaults to two intervals. `deleteEventsOnSnapshot` enables history pruning at the retention boundary. Keep history for projections that replay from offset zero.
 - `onSignal` receives lifecycle, recovery, snapshot and write results. An unsuccessful snapshot leaves the committed journal available for replay. Completion callbacks run after persistence and snapshot handling.
 - `DurableStateBehavior` stores a current value and revision. The delete effect restores the empty state and advances the revision.
@@ -56,6 +56,8 @@ The [event sourcing model](https://pekko.apache.org/docs/pekko/current/typed/per
 - `projectByTag` saves each offset after its handler completes. [`projectBatchByTag`](GUIDE.md#export-a-page-of-events) calls the handler once per nonempty page and saves the last offset after the handler resolves. Both read up to 100 events by default and return `{ processed, offset }`. Use one active consumer per projection name and make external effects idempotent for at-least-once delivery.
 
 Both journals copy values through Node’s V8 serializer. Store data records and stable IDs. Keep live actor references in commands. SQLite uses WAL, full synchronous commits, a five-second busy timeout and synchronous Node SQLite calls. Place its database on a local filesystem shared by the worker processes. For high write volume or several hosts, implement the asynchronous journal interfaces against a shared transactional store.
+
+`MemoryJournal` indexes each tag in global offset order. A page read searches only the requested tag. The index stores a reference per distinct tag on each event and releases it when retention prunes that event. After building, run `node --expose-gc scripts/benchmark-tags.mjs` to measure writes, heap usage and page reads. Add `--unique` to measure a different tag per event.
 
 ## Cluster sharding
 

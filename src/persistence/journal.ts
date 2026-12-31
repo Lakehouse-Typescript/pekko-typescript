@@ -1,6 +1,7 @@
 import { serialize, deserialize } from "node:v8";
 import { check, integer, nonempty, PekkoError } from "../errors.js";
 import type { MaybePromise } from "../actor/index.js";
+import { TagIndex } from "./tag-index.js";
 
 export interface Entry<E> {
   readonly event: E;
@@ -95,14 +96,24 @@ export function clone<T>(value: T): T {
   return decode<T>(encode(value));
 }
 export function normalize<E>(batch: readonly Entry<E>[]) {
-  check(batch.length > 0, "An append requires at least one event");
-  return batch.map(({ event, tags }) => {
+  check(
+    Array.isArray(batch) && batch.length > 0,
+    "An append requires at least one event",
+  );
+  // Array.map skips empty slots, which would leave unvalidated rows or tags.
+  const entries: { event: E; tags: string[] }[] = [];
+  for (const entry of batch) {
+    check(entry != null, "A journal entry must be defined");
+    const { event, tags } = entry;
     check(event != null, "An event must be defined");
-    return {
-      event,
-      tags: [...new Set((tags ?? []).map((tag) => nonempty(tag, "tag")))],
-    };
-  });
+    check(tags == null || Array.isArray(tags), "Tags must be an array");
+    const labels = new Set<string>();
+    for (const tag of tags ?? []) {
+      labels.add(nonempty(tag, "tag"));
+    }
+    entries.push({ event, tags: [...labels] });
+  }
+  return entries;
 }
 export function pruning(sequenceNr: number, retention: Retention) {
   integer(sequenceNr, "sequenceNr");
@@ -127,6 +138,7 @@ export class MemoryJournal<E = unknown, S = unknown>
   implements Journal<E, S>, ReadJournal<E>, DurableStateStore<S>
 {
   private readonly rows = new Map<string, EventEnvelope<E>[]>();
+  private readonly tags = new TagIndex<E>();
   private readonly snapshots = new Map<string, Snapshot<S>[]>();
   private readonly states = new Map<string, StateRecord<S>>();
   private readonly checkpoints = new Map<string, number>();
@@ -150,13 +162,15 @@ export class MemoryJournal<E = unknown, S = unknown>
     const rows = this.rows.get(id) ?? [];
     const timestamp = Date.now();
     for (const entry of values) {
-      rows.push({
+      const row = {
         ...entry,
         persistenceId: id,
         timestamp,
         sequenceNr: ++expected,
         offset: ++this.offset,
-      });
+      };
+      rows.push(row);
+      this.tags.add(row);
     }
     this.rows.set(id, rows);
   }
@@ -173,11 +187,15 @@ export class MemoryJournal<E = unknown, S = unknown>
         (s) => s.sequenceNr > (retention.deleteEvents ? end - 1 : end),
       ),
     );
-    if (retention.deleteEvents && end)
-      this.rows.set(
-        id,
-        this.rows.get(id)!.filter((e) => e.sequenceNr > end),
-      );
+    if (retention.deleteEvents && end) {
+      const rows = this.rows.get(id)!;
+      const count = end - rows[0]!.sequenceNr + 1;
+      if (count > 0) {
+        for (const row of rows.splice(0, count)) {
+          this.tags.remove(row);
+        }
+      }
+    }
   }
   currentPersistenceIds() {
     return [...this.rows.keys()].sort();
@@ -194,34 +212,8 @@ export class MemoryJournal<E = unknown, S = unknown>
   }
   eventsByTag(tag: string, after = 0, limit = Number.MAX_SAFE_INTEGER) {
     query(tag, after, limit);
-    const matches: EventEnvelope<E>[] = [];
-    const byOffset = (a: EventEnvelope<E>, b: EventEnvelope<E>) =>
-      a.offset - b.offset;
-    let cutoff = Infinity;
-    for (const rows of this.rows.values()) {
-      // Each persistence ID is already in global offset order.
-      let lo = 0,
-        hi = rows.length;
-      while (lo < hi) {
-        const mid = lo + Math.floor((hi - lo) / 2);
-        if (rows[mid]!.offset <= after) lo = mid + 1;
-        else hi = mid;
-      }
-      for (let i = lo, found = 0; i < rows.length && found < limit; i++) {
-        const e = rows[i]!;
-        if (e.offset >= cutoff) break;
-        if (e.tags.includes(tag)) {
-          matches.push(e);
-          found++;
-        }
-      }
-      if (matches.length >= 2 * limit) {
-        matches.sort(byOffset);
-        matches.length = limit;
-        cutoff = matches[limit - 1]!.offset;
-      }
-    }
-    return clone(matches.sort(byOffset).slice(0, limit));
+    const page = this.tags.page(tag, after, limit);
+    return page.length ? clone(page) : page;
   }
   getState(id: string): StateRecord<S> {
     return clone(
