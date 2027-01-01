@@ -1,6 +1,8 @@
 # Pekko actor and stream patterns
 
-[Quick start](README.md) · [State transitions](#state-transitions) · [Choose a supervision strategy](#choose-a-supervision-strategy) · [Recover an entity](#recover-an-entity) · [Process a stream](#process-a-stream)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [Features](FEATURES.md)
+
+[State transitions](#state-transitions) · [Choose a supervision strategy](#choose-a-supervision-strategy) · [Recover an entity](#recover-an-entity) · [Process a stream](#process-a-stream)
 
 Run `npm pack` to create a local archive. In a second project, run `npm install /path/to/pekko-typescript-0.1.0.tgz`. TypeScript projects can add `@types/node` as a development dependency.
 

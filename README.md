@@ -2,7 +2,7 @@
 
 Build Node.js services around typed actors. Each actor handles messages and manages its own state. You can replay events to recover state, spread actors across a cluster and process streams with backpressure. This independent library follows [Apache Pekko Typed](https://pekko.apache.org/docs/pekko/current/typed/actors.html).
 
-Node.js 22.15+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [Next step](#check-an-actor-after-a-restart) · [Features](https://github.com/Lakehouse-Typescript/pekko-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/pekko-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [Check an actor after a restart](#check-an-actor-after-a-restart) · [Features](https://github.com/Lakehouse-Typescript/pekko-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/pekko-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Quick start
 
@@ -141,9 +141,13 @@ console.log(batches); // [[4, 16], [36]]
 
 Try the actor examples in [More examples](#more-examples). Record the state before stopping the actor, then read it again after replay. Compare that boundary with a [stream checkpoint](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/flink-streams.md).
 
+## Run the example locally
+
+From the repository root, install dependencies with `npm ci`. Run `npm run demo` to follow the [bank account](examples/bank.ts) through a restart. Compare the last balance with the recovered balance in cents.
+
 ## Install from source
 
-From the repository root, install this checkout in a temporary project. The last command imports `ActorSystem` from the archive and prints its name.
+Run these commands from the repository root to test the package in a temporary project. The final command prints `ActorSystem`, confirming that the installed package exports it.
 
 ```sh
 npm install

@@ -1,5 +1,9 @@
 # Feature guide
 
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [Guide](GUIDE.md)
+
+[Actors](#actors) · [Persistence](#persistence) · [Cluster sharding](#cluster-sharding) · [Streams](#streams) · [Verification](#verification)
+
 Use the root entry point for application code or import individual modules. Durations use integer milliseconds. Each actor reference carries its message type, path and incarnation ID.
 
 | Entry point | Main exports |
