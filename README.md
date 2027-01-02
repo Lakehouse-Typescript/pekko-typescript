@@ -1,4 +1,4 @@
-# Pekko TypeScript
+# Pekko TypeScript - Typed actors, event sourcing and streams for Node.js
 
 Build Node.js services around typed actors. Each actor handles messages and manages its own state. You can replay events to recover state, spread actors across a cluster and process streams with backpressure. This independent library follows [Apache Pekko Typed](https://pekko.apache.org/docs/pekko/current/typed/actors.html).
 
